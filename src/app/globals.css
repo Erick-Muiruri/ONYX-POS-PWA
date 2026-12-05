@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 98%;
+    --foreground: 240 10% 6%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 6%;
+    --primary: 43 74% 45%;            /* Rich Gold */
+    --primary-foreground: 0 0% 5%;
+    --secondary: 240 5% 92%;
+    --secondary-foreground: 240 10% 10%;
+    --accent: 340 75% 55%;            /* Rose/Pink Beauty Accent */
+    --accent-foreground: 0 0% 100%;
+    --muted: 240 5% 94%;
+    --muted-foreground: 240 4% 45%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 88%;
+    --input: 240 6% 88%;
+    --ring: 43 74% 45%;
+  }
+
+  .dark {
+    --background: 240 10% 5%;         /* Deep ONYX Black */
+    --foreground: 0 0% 96%;
+    --card: 240 8% 9%;                /* Elevated Charcoal */
+    --card-foreground: 0 0% 96%;
+    --primary: 45 86% 58%;            /* Bright ONYX Gold */
+    --primary-foreground: 240 10% 5%;
+    --secondary: 240 6% 15%;
+    --secondary-foreground: 0 0% 96%;
+    --accent: 340 82% 62%;            /* Neon Rose Accent */
+    --accent-foreground: 0 0% 100%;
+    --muted: 240 6% 14%;
+    --muted-foreground: 240 5% 65%;
+    --destructive: 0 65% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 18%;
+    --input: 240 6% 18%;
+    --ring: 45 86% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
