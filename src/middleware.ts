@@ -3,6 +3,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 const PUBLIC_ROUTES = ["/login", "/forgot-password", "/reset-password"];
+const {
+  data: { user },
+} = await supabase.auth.getUser();
+
+if (request.nextUrl.pathname.startsWith("/api")) {
+  return response;
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
