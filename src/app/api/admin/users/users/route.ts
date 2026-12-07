@@ -1,19 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-
-const createUserSchema = z.object({
-  full_name: z.string().min(2, "Full name is required"),
-  email: z.string().email("Valid email is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["admin", "manager", "cashier"]),
-});
+import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { createClient as createServerSupabase } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
-    // 1. Verify caller is an authenticated Admin
-    const supabase = createClient();
+    // 1. Verify the caller is logged in and is an Admin
+    const supabase = createServerSupabase();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -29,38 +21,53 @@ export async function POST(request: Request) {
       .single();
 
     if (callerProfile?.role !== "admin") {
-      return NextResponse.json({ error: "Forbidden: Admins only" }, { status: 403 });
+      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
     }
 
-    // 2. Validate payload
-    const body = await request.json();
-    const parsed = createUserSchema.safeParse(body);
-    if (!parsed.success) {
+    // 2. Validate request body
+    const { full_name, email, password, role } = await request.json();
+    if (!full_name || !email || !password || !role) {
+      return NextResponse.json({ error: "All fields are required" }, { status: 400 });
+    }
+
+    // 3. Create user using Service Role Key
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceRoleKey) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid input" },
-        { status: 400 }
+        { error: "SUPABASE_SERVICE_ROLE_KEY is missing in Vercel settings" },
+        { status: 500 }
       );
     }
 
-    const { full_name, email, password, role } = parsed.data;
+    const adminClient = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      serviceRoleKey,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
 
-    // 3. Create user via Service Role client (auto-confirmed)
-    const adminClient = createAdminClient();
-    const { data, error } = await adminClient.auth.admin.createUser({
+    const { data: created, error: createError } = await adminClient.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name, role },
     });
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (createError) {
+      return NextResponse.json({ error: createError.message }, { status: 400 });
     }
 
-    return NextResponse.json({ user: data.user }, { status: 201 });
+    // 4. Ensure profile role is synced
+    if (created.user) {
+      await adminClient
+        .from("profiles")
+        .update({ full_name, role, is_active: true })
+        .eq("id", created.user.id);
+    }
+
+    return NextResponse.json({ user: created.user }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Server error" },
+      { error: err instanceof Error ? err.message : "Failed to create user" },
       { status: 500 }
     );
   }
