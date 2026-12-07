@@ -1,15 +1,7 @@
-
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 const PUBLIC_ROUTES = ["/login", "/forgot-password", "/reset-password"];
-const {
-  data: { user },
-} = await supabase.auth.getUser();
-
-if (request.nextUrl.pathname.startsWith("/api")) {
-  return response;
-}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,6 +30,12 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+
+  // Let API routes handle their own auth and return JSON instead of HTML redirects
+  if (pathname.startsWith("/api")) {
+    return response;
+  }
+
   const isPublic = PUBLIC_ROUTES.some((route) => pathname.startsWith(route));
 
   if (!user && !isPublic) {
@@ -46,25 +44,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && isPublic) {
+  if (user && isPublic && pathname !== "/reset-password") {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
     return NextResponse.redirect(homeUrl);
-  }
-
-  // Role-based route protection for Admin-only pages
-  if (user && (pathname.startsWith("/users") || pathname.startsWith("/settings"))) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-
-    if (profile?.role !== "admin") {
-      const posUrl = request.nextUrl.clone();
-      posUrl.pathname = "/pos";
-      return NextResponse.redirect(posUrl);
-    }
   }
 
   return response;
@@ -72,6 +55,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.webmanifest|sw.js|offline.html|api/health).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
